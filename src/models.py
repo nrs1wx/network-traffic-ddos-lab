@@ -31,6 +31,8 @@ class DetectionThresholds:
     window_seconds: int = 60
     multi_source_count: int = 5
     syn_packet_threshold: int = 100
+    udp_packet_threshold: int = 1_000
+    udp_byte_threshold: int = 1_000_000
 
     def __post_init__(self) -> None:
         positive_values = {
@@ -40,6 +42,8 @@ class DetectionThresholds:
             "window_seconds": self.window_seconds,
             "multi_source_count": self.multi_source_count,
             "syn_packet_threshold": self.syn_packet_threshold,
+            "udp_packet_threshold": self.udp_packet_threshold,
+            "udp_byte_threshold": self.udp_byte_threshold,
         }
         for name, value in positive_values.items():
             if value <= 0:

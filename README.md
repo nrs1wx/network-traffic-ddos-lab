@@ -1,10 +1,10 @@
 # Network Traffic Monitoring & DDoS Detection Lab
 
-A small Python lab for summarizing local IPv4 flow records and flagging a few traffic patterns that may need review. It uses CSV files by default. Reading an existing offline PCAP is optional and needs Scapy.
+A small Python learning project for summarizing IPv4 flow records and inspecting existing offline PCAP captures. It applies configurable rules to fixed time windows and flags **possible** traffic patterns for review. An alert is not proof that an attack occurred.
 
-This is a learning tool. A threshold alert is a suspicious pattern, not proof of a DDoS attack. The project does not create traffic, scan networks, or investigate live incidents.
+The lab does not create or transmit packets, capture live traffic, scan networks, or apply mitigations.
 
-## Setup on Ubuntu
+## Setup
 
 ```bash
 cd network-traffic-ddos-lab
@@ -13,46 +13,24 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-The CSV analyzer uses only Python's standard library. `requirements.txt` installs pytest for the tests.
-
-## Run the sample
+CSV analysis and the HTML dashboard use the Python standard library. The default requirements install pytest for the existing test suite. Optional PCAP reading needs Scapy:
 
 ```bash
-python main.py --csv samples/sample_flows.csv --json-report reports/sample-report.json
+python -m pip install -r requirements-pcap.txt
 ```
 
-The sample uses documentation-only IPv4 ranges and synthetic rows. A run prints totals and any rules that crossed their defaults, and writes a JSON report.
+## Run the included synthetic sample
 
-Example output from the included sample:
-
-```text
-NETWORK TRAFFIC SUMMARY
-Input format: CSV
-Valid records: 6
-Packets: 1,375
-Bytes: 706,500
-Protocol packets: TCP 1,300 | UDP 75
-Malformed rows skipped: 0
-Top source IPs:
-- 198.51.100.20: 1,100 packets, 550,000 bytes
-- 198.51.100.21: 80 packets, 40,000 bytes
-- 198.51.100.22: 75 packets, 54,000 bytes
-Top destination IPs:
-- 203.0.113.10: 1,375 packets, 706,500 bytes
-Top destination ports:
-- TCP/443: 1,300 packets
-- UDP/53: 75 packets
-
-SUSPICIOUS PATTERNS (not confirmation of DDoS)
-- [high_source_volume] Source 198.51.100.20 crossed a configured traffic limit within the 60-second window starting 2026-12-16T11:01:00+00:00 (1100 packets >= 1000). Review this suspicious pattern; it does not confirm an attack.
-- [traffic_spike] Window starting 2026-12-16T11:01:00+00:00 contains 1365 packets versus 10.0 packets in the other windows (configured factor: 3x). This possible anomaly needs review.
-- [many_sources_one_destination] 5 distinct source IPs sent traffic to 203.0.113.10 within the 60-second window starting 2026-12-16T11:01:00+00:00 (configured threshold: 5). This pattern alone does not establish a distributed attack.
-- [high_tcp_syn_count] 1256 TCP SYN packets were observed for 203.0.113.10 (configured threshold: 100). Inspect the capture and surrounding traffic before drawing conclusions.
-
-JSON report written to: reports/sample-report.json
+```bash
+python main.py \
+  --csv samples/sample_flows.csv \
+  --json-report reports/sample-report.json \
+  --html-report reports/sample-dashboard.html
 ```
 
-## CSV format
+The command prints a terminal summary and writes both a JSON report and a self-contained HTML dashboard. Open `reports/sample-dashboard.html` in a browser to inspect the time-window chart, alert evidence, traffic volume, observed record span, and false-positive review status. The sample uses documentation-only IPv4 addresses and synthetic data.
+
+## CSV input
 
 Required columns:
 
@@ -60,52 +38,60 @@ Required columns:
 timestamp,src_ip,dst_ip,src_port,dst_port,protocol,packets,bytes
 ```
 
-`timestamp` is ISO 8601. IPs must be IPv4, protocol must be `TCP` or `UDP`, and packet and byte counts must be non-negative integers (each flow must have at least one packet). An optional `syn_packets` column lets a flow file include packet-level SYN counts for TCP rows; non-zero SYN counts on UDP rows are rejected. Malformed rows are skipped and listed in the terminal and JSON report.
+`timestamp` is ISO 8601. Addresses must be IPv4, protocol must be `TCP` or `UDP`, ports must be in the valid range, and packet/byte counts must be non-negative integers (each record must contain at least one packet). An optional `syn_packets` column can provide TCP SYN counts. Non-zero SYN counts on UDP rows are rejected. Malformed rows are skipped and reported.
 
-This is a simplified NetFlow-style CSV parser. It is not a NetFlow or IPFIX collector.
+This is a simplified NetFlow-style CSV format, **not** a NetFlow or IPFIX collector.
 
-## Checks and thresholds
+## Rules and thresholds
 
-The CLI groups packets and bytes by source and destination IP, source and destination port, and protocol. It checks for:
+The analyzer summarizes packets and bytes by source, destination, port, protocol, and fixed time window. It flags:
 
-- High packet or byte totals from one source within a time window.
-- A packet-count spike in a time window compared with the other windows in the input.
-- Several distinct sources sending records to one destination within the same time window.
-- A high TCP SYN count when the CSV provides `syn_packets` or when reading a PCAP.
+- High packet or byte volume from one source within a window.
+- A packet-count spike compared with other windows in the same input.
+- Several distinct source addresses sending to one destination in one window.
+- **Possible SYN-flood-like traffic** when the TCP SYN count for one destination crosses its threshold in a window.
+- **Possible UDP-flood-like traffic** when UDP packets or bytes to one destination cross a threshold in a window.
 
-Thresholds can be adjusted per run. For example:
+These are simple threshold indicators. Legitimate bursts can trigger them; the tool does not distinguish an attack from benign activity by itself. The default window is 60 seconds. SYN and UDP checks are grouped by destination and window.
+
+Adjust thresholds per run:
 
 ```bash
 python main.py --csv samples/sample_flows.csv \
-  --max-source-packets 500 --multi-source-count 4 --syn-packet-threshold 50
+  --window-seconds 60 \
+  --max-source-packets 500 \
+  --multi-source-count 4 \
+  --syn-packet-threshold 50 \
+  --udp-packet-threshold 800 \
+  --udp-byte-threshold 750000
 ```
 
-Source-volume and multiple-source checks use the configured window (60 seconds by default). The spike comparison needs at least two time windows. These fixed windows and defaults are simple examples, not universal network thresholds.
+## Report fields
 
-## Optional offline PCAP support
+The JSON report includes totals per time window, packets and bytes, protocol counts, the configured rule thresholds, and evidence for each alert. Alert evidence includes the window start, packet/byte volume, average packets per second within the configured window, and the span between the first and last input-record timestamps when available.
 
-Install Scapy in the same virtual environment:
+The observed record span is not necessarily the true duration of an event. CSV flow records may summarize traffic over an unknown period. **False-positive counts and rates are reported as not evaluated** because the input format has no ground-truth labels. They cannot be inferred reliably from the alerts alone.
+
+The HTML dashboard is generated locally and uses no external scripts or services. Alert values originating from input data are escaped before rendering.
+
+## Optional offline PCAP input
 
 ```bash
-python -m pip install -r requirements-pcap.txt
 python main.py --pcap path/to/authorized-capture.pcap \
-  --json-report reports/pcap-report.json
+  --json-report reports/pcap-report.json \
+  --html-report reports/pcap-dashboard.html
 ```
 
-The reader examines existing local captures only. It counts IPv4 TCP and UDP packets and counts initial TCP SYN packets (SYN set without ACK). It does not transmit packets. Captures without IPv4 TCP/UDP packets are ignored.
+The reader examines an existing local capture only. It counts IPv4 TCP and UDP packets and initial TCP SYN packets (SYN set without ACK). No packets are sent. Captures without IPv4 TCP/UDP packets are ignored.
 
-## Tests
+## Triage notes
 
-```bash
-pytest -q
-```
-
-The tests cover IPv4 validation, TCP/UDP parsing, rejecting UDP SYN counts, malformed CSV rows, counts and grouping, configurable thresholds, per-window source volume and multi-source rules, spikes, SYN counts, and JSON output. The PCAP reader test runs when Scapy is installed; otherwise pytest reports it as skipped.
+For a short offline review sequence for possible SYN and UDP flood-like alerts, see [`docs/incident-response.md`](docs/incident-response.md). It is a study checklist, not a production response procedure.
 
 ## Limitations
 
-- The rules are intentionally small and can produce false positives or miss patterns.
-- Volume and source-count rules use fixed, non-overlapping windows; traffic on opposite sides of a window boundary is evaluated separately.
-- This does not estimate a normal baseline across long-term real traffic; the spike rule only compares windows present in the same input.
-- No live capture, NetFlow/IPFIX ingestion, DNS analysis, TCP connection tracking, or response action is included.
-- Do not treat the report as proof of an attack or as a substitute for investigating authorized data.
+- Alerts can be false positives or miss patterns; no baseline from long-term traffic is learned.
+- Fixed non-overlapping windows can split activity at a boundary.
+- Traffic spikes are compared only with other windows present in the same input.
+- The tool does not analyze DNS behavior, connection state, BGP, NetFlow/IPFIX, application-layer floods, or live network traffic.
+- It does not calculate false-positive rates without labeled ground truth, and it does not confirm or mitigate DDoS attacks.

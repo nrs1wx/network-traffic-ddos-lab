@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 from src.ddos_detector import detect_suspicious_patterns
+from src.dashboard import write_html_dashboard
 from src.flow_parser import parse_flow_csv
 from src.models import DetectionThresholds
 from src.pcap_reader import PcapReadError, read_pcap
@@ -18,6 +19,7 @@ def build_parser() -> argparse.ArgumentParser:
     source.add_argument("--csv", type=Path, help="local simplified flow CSV")
     source.add_argument("--pcap", type=Path, help="local offline PCAP file (requires Scapy)")
     parser.add_argument("--json-report", type=Path, default=Path("reports/traffic-report.json"))
+    parser.add_argument("--html-report", type=Path, default=Path("reports/traffic-dashboard.html"))
     parser.add_argument("--max-source-packets", type=int, default=1_000)
     parser.add_argument("--max-source-bytes", type=int, default=1_000_000)
     parser.add_argument("--spike-factor", type=float, default=3.0)
@@ -25,6 +27,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--window-seconds", type=int, default=60)
     parser.add_argument("--multi-source-count", type=int, default=5)
     parser.add_argument("--syn-packet-threshold", type=int, default=100)
+    parser.add_argument("--udp-packet-threshold", type=int, default=1_000)
+    parser.add_argument("--udp-byte-threshold", type=int, default=1_000_000)
     return parser
 
 
@@ -41,6 +45,8 @@ def main(argv: list[str] | None = None) -> int:
             window_seconds=args.window_seconds,
             multi_source_count=args.multi_source_count,
             syn_packet_threshold=args.syn_packet_threshold,
+            udp_packet_threshold=args.udp_packet_threshold,
+            udp_byte_threshold=args.udp_byte_threshold,
         )
         if args.csv:
             records, parse_errors = parse_flow_csv(args.csv)
@@ -61,9 +67,11 @@ def main(argv: list[str] | None = None) -> int:
         thresholds=thresholds,
     )
     output_path = write_json_report(report, args.json_report)
+    dashboard_path = write_html_dashboard(report, args.html_report)
 
     print(format_terminal_summary(report))
     print(f"\nJSON report written to: {output_path}")
+    print(f"HTML dashboard written to: {dashboard_path}")
     if parse_errors:
         print("First parse warnings:")
         for warning in parse_errors[:5]:

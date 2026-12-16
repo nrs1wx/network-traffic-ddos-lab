@@ -1,15 +1,21 @@
 {
-  "generated_at_utc": "2026-12-16T16:34:02+00:00",
+  "generated_at_utc": "2026-12-16T17:24:45+00:00",
   "input_format": "CSV",
   "summary": {
     "total_flows": 6,
-    "total_packets": 1375,
-    "total_bytes": 706500,
+    "total_packets": 2500,
+    "total_bytes": 1552500,
     "protocol_packets": {
       "TCP": 1300,
-      "UDP": 75
+      "UDP": 1200
     },
     "by_source_ip": [
+      {
+        "ip": "198.51.100.22",
+        "flows": 1,
+        "packets": 1200,
+        "bytes": 900000
+      },
       {
         "ip": "198.51.100.20",
         "flows": 1,
@@ -21,12 +27,6 @@
         "flows": 1,
         "packets": 80,
         "bytes": 40000
-      },
-      {
-        "ip": "198.51.100.22",
-        "flows": 1,
-        "packets": 75,
-        "bytes": 54000
       },
       {
         "ip": "198.51.100.23",
@@ -51,11 +51,18 @@
       {
         "ip": "203.0.113.10",
         "flows": 6,
-        "packets": 1375,
-        "bytes": 706500
+        "packets": 2500,
+        "bytes": 1552500
       }
     ],
     "by_source_port": [
+      {
+        "protocol": "UDP",
+        "port": 53003,
+        "flows": 1,
+        "packets": 1200,
+        "bytes": 900000
+      },
       {
         "protocol": "TCP",
         "port": 53001,
@@ -69,13 +76,6 @@
         "flows": 1,
         "packets": 80,
         "bytes": 40000
-      },
-      {
-        "protocol": "UDP",
-        "port": 53003,
-        "flows": 1,
-        "packets": 75,
-        "bytes": 54000
       },
       {
         "protocol": "TCP",
@@ -111,11 +111,39 @@
         "protocol": "UDP",
         "port": 53,
         "flows": 1,
-        "packets": 75,
-        "bytes": 54000
+        "packets": 1200,
+        "bytes": 900000
       }
     ]
   },
+  "traffic_windows": [
+    {
+      "window_start_utc": "2026-12-16T11:00:00+00:00",
+      "window_seconds": 60,
+      "records": 1,
+      "packets": 10,
+      "bytes": 6500,
+      "tcp_packets": 10,
+      "udp_packets": 0,
+      "distinct_sources": 1,
+      "distinct_destinations": 1,
+      "packets_per_second": 0.17,
+      "observed_record_span_seconds": 0.0
+    },
+    {
+      "window_start_utc": "2026-12-16T11:01:00+00:00",
+      "window_seconds": 60,
+      "records": 5,
+      "packets": 2490,
+      "bytes": 1546000,
+      "tcp_packets": 1290,
+      "udp_packets": 1200,
+      "distinct_sources": 5,
+      "distinct_destinations": 1,
+      "packets_per_second": 41.5,
+      "observed_record_span_seconds": 15.0
+    }
+  ],
   "alerts": [
     {
       "kind": "high_source_volume",
@@ -126,17 +154,37 @@
         "window_seconds": 60,
         "packets": 1100,
         "bytes": 550000,
+        "packets_per_second": 18.33,
+        "observed_record_span_seconds": 0.0,
         "reasons": [
           "1100 packets >= 1000"
         ]
       }
     },
     {
+      "kind": "high_source_volume",
+      "message": "Source 198.51.100.22 crossed a configured traffic limit within the 60-second window starting 2026-12-16T11:01:00+00:00 (1200 packets >= 1000). Review this suspicious pattern; it does not confirm an attack.",
+      "evidence": {
+        "src_ip": "198.51.100.22",
+        "window_start_utc": "2026-12-16T11:01:00+00:00",
+        "window_seconds": 60,
+        "packets": 1200,
+        "bytes": 900000,
+        "packets_per_second": 20.0,
+        "observed_record_span_seconds": 0.0,
+        "reasons": [
+          "1200 packets >= 1000"
+        ]
+      }
+    },
+    {
       "kind": "traffic_spike",
-      "message": "Window starting 2026-12-16T11:01:00+00:00 contains 1365 packets versus 10.0 packets in the other windows (configured factor: 3x). This possible anomaly needs review.",
+      "message": "Window starting 2026-12-16T11:01:00+00:00 contains 2490 packets versus 10.0 packets in the other windows (configured factor: 3x). This possible anomaly needs review.",
       "evidence": {
         "window_start_utc": "2026-12-16T11:01:00+00:00",
-        "packets": 1365,
+        "packets": 2490,
+        "packets_per_second": 41.5,
+        "observed_record_span_seconds": 15.0,
         "other_window_average": 10,
         "spike_factor": 3.0
       }
@@ -156,16 +204,45 @@
           "198.51.100.22",
           "198.51.100.23",
           "198.51.100.24"
-        ]
+        ],
+        "packets": 2490,
+        "bytes": 1546000,
+        "packets_per_second": 41.5,
+        "observed_record_span_seconds": 15.0
       }
     },
     {
       "kind": "high_tcp_syn_count",
-      "message": "1256 TCP SYN packets were observed for 203.0.113.10 (configured threshold: 100). Inspect the capture and surrounding traffic before drawing conclusions.",
+      "message": "1256 TCP SYN packets were observed for 203.0.113.10 within the 60-second window starting 2026-12-16T11:01:00+00:00 (configured threshold: 100). This is a possible SYN-flood-like pattern; review surrounding traffic before drawing conclusions.",
       "evidence": {
+        "pattern_type": "possible_syn_flood",
         "dst_ip": "203.0.113.10",
+        "window_start_utc": "2026-12-16T11:01:00+00:00",
+        "window_seconds": 60,
         "syn_packets": 1256,
+        "packets": 1290,
+        "bytes": 646000,
+        "packets_per_second": 21.5,
+        "observed_record_span_seconds": 15.0,
         "threshold": 100
+      }
+    },
+    {
+      "kind": "high_udp_volume",
+      "message": "UDP traffic to 203.0.113.10 crossed a configured volume threshold within the 60-second window starting 2026-12-16T11:01:00+00:00 (1200 packets, 900000 bytes). This is a possible UDP-flood-like pattern, not confirmation of an attack.",
+      "evidence": {
+        "pattern_type": "possible_udp_flood",
+        "dst_ip": "203.0.113.10",
+        "window_start_utc": "2026-12-16T11:01:00+00:00",
+        "window_seconds": 60,
+        "udp_packets": 1200,
+        "udp_bytes": 900000,
+        "packets": 1200,
+        "bytes": 900000,
+        "packets_per_second": 20.0,
+        "observed_record_span_seconds": 0.0,
+        "packet_threshold": 1000,
+        "byte_threshold": 1000000
       }
     }
   ],
@@ -177,7 +254,15 @@
     "min_spike_packets": 100,
     "window_seconds": 60,
     "multi_source_count": 5,
-    "syn_packet_threshold": 100
+    "syn_packet_threshold": 100,
+    "udp_packet_threshold": 1000,
+    "udp_byte_threshold": 1000000
+  },
+  "false_positive_review": {
+    "status": "not_evaluated",
+    "false_positive_count": null,
+    "false_positive_rate": null,
+    "reason": "Input records have no ground-truth labels; alerts require manual review."
   },
   "note": "Rule-based indicators are suspicious patterns, not proof of a DDoS attack."
 }

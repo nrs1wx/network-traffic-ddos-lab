@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Network Traffic Lab Dashboard</title>
+  <style>
+    :root { color-scheme: light; --ink:#17212b; --muted:#607080; --line:#dce3e8; --blue:#1769aa; --pale:#edf5fc; --amber:#8a5200; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:#f5f7f9; color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    main { max-width:1200px; margin:32px auto; padding:0 20px 40px; }
+    h1 { margin:0 0 4px; font-size:clamp(24px,4vw,34px); }
+    h2 { margin:28px 0 12px; font-size:20px; }
+    .subtitle,.muted { color:var(--muted); }
+    .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:12px; margin:24px 0; }
+    .card,section { background:#fff; border:1px solid var(--line); border-radius:12px; }
+    .card { min-height:92px; padding:15px; }
+    .card-label { display:block; color:var(--muted); font-size:13px; }
+    .card-value { display:block; margin-top:6px; font-size:22px; font-weight:700; overflow-wrap:anywhere; }
+    section { padding:18px; margin:16px 0; overflow:hidden; }
+    .window-row { display:grid; grid-template-columns:minmax(175px,230px) minmax(80px,1fr) minmax(200px,260px); gap:12px; align-items:center; margin:12px 0; }
+    .window-time,.window-value { font-size:13px; color:var(--muted); overflow-wrap:anywhere; }
+    .bar-track { height:14px; background:#edf0f3; border-radius:99px; overflow:hidden; }
+    .bar-fill { height:100%; background:linear-gradient(90deg,#2d8acb,#71b6e4); border-radius:99px; }
+    .table-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; min-width:880px; }
+    th,td { padding:11px 10px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+    th { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+    .status { color:var(--amber); background:#fff4db; padding:3px 7px; border-radius:99px; white-space:nowrap; font-size:12px; }
+    .notice { border-left:4px solid #d59a24; background:#fff9eb; padding:12px 14px; border-radius:5px; }
+    footer { margin-top:22px; color:var(--muted); font-size:13px; }
+    @media(max-width:700px) { .window-row { grid-template-columns:1fr; gap:5px; } main { margin-top:20px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Network Traffic Lab</h1>
+      <div class="subtitle">Offline rule-based summary · generated 2026-12-16T17:24:45+00:00</div>
+    </header>
+    <div class="cards"><div class='card'><span class='card-label'>Input</span><strong class='card-value'>CSV</strong></div><div class='card'><span class='card-label'>Valid records</span><strong class='card-value'>6</strong></div><div class='card'><span class='card-label'>Packets</span><strong class='card-value'>2,500</strong></div><div class='card'><span class='card-label'>Bytes</span><strong class='card-value'>1,552,500</strong></div><div class='card'><span class='card-label'>Alerts</span><strong class='card-value'>6</strong></div><div class='card'><span class='card-label'>Time windows</span><strong class='card-value'>2</strong></div></div>
+    <section>
+      <h2>Traffic by time window</h2>
+      <div class='window-row'><span class='window-time'>2026-12-16T11:00:00+00:00</span><div class='bar-track' role='img' aria-label='10 packets'><div class='bar-fill' style='width:0.40%'></div></div><span class='window-value'>10 packets · 6,500 bytes · 0.17 pps</span></div><div class='window-row'><span class='window-time'>2026-12-16T11:01:00+00:00</span><div class='bar-track' role='img' aria-label='2490 packets'><div class='bar-fill' style='width:100.00%'></div></div><span class='window-value'>2,490 packets · 1,546,000 bytes · 41.5 pps</span></div>
+    </section>
+    <section>
+      <h2>Rule alerts</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Pattern</th><th>Target</th><th>Window (UTC)</th><th>Volume</th><th>Observed span</th><th>Window rate</th><th>False-positive review</th></tr></thead>
+          <tbody><tr><td><strong>High source volume</strong><br><span class='muted'>high_source_volume</span></td><td>198.51.100.20</td><td>2026-12-16T11:01:00+00:00</td><td>1,100 pkts<br>550,000 bytes</td><td>0 s</td><td>18.33 pps</td><td><span class='status'>Not assessed</span></td></tr><tr><td><strong>High source volume</strong><br><span class='muted'>high_source_volume</span></td><td>198.51.100.22</td><td>2026-12-16T11:01:00+00:00</td><td>1,200 pkts<br>900,000 bytes</td><td>0 s</td><td>20 pps</td><td><span class='status'>Not assessed</span></td></tr><tr><td><strong>Traffic spike</strong><br><span class='muted'>traffic_spike</span></td><td>Traffic window</td><td>2026-12-16T11:01:00+00:00</td><td>2,490 pkts<br>— bytes</td><td>15 s</td><td>41.5 pps</td><td><span class='status'>Not assessed</span></td></tr><tr><td><strong>Many sources to one destination</strong><br><span class='muted'>many_sources_one_destination</span></td><td>203.0.113.10</td><td>2026-12-16T11:01:00+00:00</td><td>2,490 pkts<br>1,546,000 bytes</td><td>15 s</td><td>41.5 pps</td><td><span class='status'>Not assessed</span></td></tr><tr><td><strong>Possible SYN-flood-like pattern</strong><br><span class='muted'>high_tcp_syn_count</span></td><td>203.0.113.10</td><td>2026-12-16T11:01:00+00:00</td><td>1,290 pkts<br>646,000 bytes</td><td>15 s</td><td>21.5 pps</td><td><span class='status'>Not assessed</span></td></tr><tr><td><strong>Possible UDP-flood-like pattern</strong><br><span class='muted'>high_udp_volume</span></td><td>203.0.113.10</td><td>2026-12-16T11:01:00+00:00</td><td>1,200 pkts<br>900,000 bytes</td><td>0 s</td><td>20 pps</td><td><span class='status'>Not assessed</span></td></tr></tbody>
+        </table>
+      </div>
+    </section>
+    <section>
+      <h2>Review notes</h2>
+      <p class="notice"><strong>False positives:</strong> Input records have no ground-truth labels; alerts require manual review.</p>
+      <p>Rule-based indicators are suspicious patterns, not proof of a DDoS attack.</p>
+      <p class="muted">Malformed rows skipped: 0. Observed record span is based on timestamps in the input; it is not necessarily the actual duration of an attack.</p>
+    </section>
+    <footer>Local HTML file. No external scripts, services, or live traffic collection.</footer>
+  </main>
+</body>
+</html>
