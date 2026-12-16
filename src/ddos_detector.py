@@ -18,34 +18,44 @@ def detect_suspicious_patterns(
     limits = thresholds or DetectionThresholds()
     alerts: list[Alert] = []
 
-    source_totals: dict[str, dict[str, int]] = defaultdict(lambda: {"packets": 0, "bytes": 0})
-    destination_sources: dict[str, set[str]] = defaultdict(set)
+    source_window_totals: dict[tuple[str, int], dict[str, int]] = defaultdict(
+        lambda: {"packets": 0, "bytes": 0}
+    )
+    destination_window_sources: dict[tuple[str, int], set[str]] = defaultdict(set)
     destination_syn: dict[str, int] = defaultdict(int)
     windows: dict[int, int] = defaultdict(int)
 
     for row in rows:
-        source_totals[row.src_ip]["packets"] += row.packets
-        source_totals[row.src_ip]["bytes"] += row.bytes
-        destination_sources[row.dst_ip].add(row.src_ip)
-        destination_syn[row.dst_ip] += row.syn_packets
         window = _window_number(row.timestamp, limits.window_seconds)
+        source_window_totals[(row.src_ip, window)]["packets"] += row.packets
+        source_window_totals[(row.src_ip, window)]["bytes"] += row.bytes
+        destination_window_sources[(row.dst_ip, window)].add(row.src_ip)
+        destination_syn[row.dst_ip] += row.syn_packets
         windows[window] += row.packets
 
-    for source_ip, totals in sorted(source_totals.items()):
+    for (source_ip, window), totals in sorted(source_window_totals.items()):
         reasons: list[str] = []
         if totals["packets"] >= limits.max_source_packets:
             reasons.append(f"{totals['packets']} packets >= {limits.max_source_packets}")
         if totals["bytes"] >= limits.max_source_bytes:
             reasons.append(f"{totals['bytes']} bytes >= {limits.max_source_bytes}")
         if reasons:
+            window_start = _window_start_iso(window, limits.window_seconds)
             alerts.append(
                 Alert(
                     kind="high_source_volume",
                     message=(
-                        f"Source {source_ip} crossed the configured traffic limit "
+                        f"Source {source_ip} crossed a configured traffic limit within the "
+                        f"{limits.window_seconds}-second window starting {window_start} "
                         f"({'; '.join(reasons)}). Review this suspicious pattern; it does not confirm an attack."
                     ),
-                    evidence={"src_ip": source_ip, **totals, "reasons": reasons},
+                    evidence={
+                        "src_ip": source_ip,
+                        "window_start_utc": window_start,
+                        "window_seconds": limits.window_seconds,
+                        **totals,
+                        "reasons": reasons,
+                    },
                 )
             )
 
@@ -74,18 +84,22 @@ def detect_suspicious_patterns(
                     )
                 )
 
-    for destination_ip, sources in sorted(destination_sources.items()):
+    for (destination_ip, window), sources in sorted(destination_window_sources.items()):
         if len(sources) >= limits.multi_source_count:
+            window_start = _window_start_iso(window, limits.window_seconds)
             alerts.append(
                 Alert(
                     kind="many_sources_one_destination",
                     message=(
                         f"{len(sources)} distinct source IPs sent traffic to {destination_ip} "
+                        f"within the {limits.window_seconds}-second window starting {window_start} "
                         f"(configured threshold: {limits.multi_source_count}). This pattern alone "
                         "does not establish a distributed attack."
                     ),
                     evidence={
                         "dst_ip": destination_ip,
+                        "window_start_utc": window_start,
+                        "window_seconds": limits.window_seconds,
                         "source_count": len(sources),
                         "threshold": limits.multi_source_count,
                         "source_ips": sorted(sources),
@@ -118,3 +132,9 @@ def _window_number(timestamp: datetime, window_seconds: int) -> int:
     if timestamp.tzinfo is None:
         timestamp = timestamp.replace(tzinfo=timezone.utc)
     return int(timestamp.timestamp()) // window_seconds
+
+
+def _window_start_iso(window: int, window_seconds: int) -> str:
+    return datetime.fromtimestamp(window * window_seconds, tz=timezone.utc).isoformat(
+        timespec="seconds"
+    )

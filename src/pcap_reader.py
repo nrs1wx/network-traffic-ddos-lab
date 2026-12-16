@@ -10,12 +10,33 @@ class PcapReadError(RuntimeError):
     """Raised when the optional Scapy dependency or a PCAP file is unavailable."""
 
 
+def _load_scapy():
+    """Load only what offline parsing needs, without discovering local interfaces."""
+
+    from scapy.config import conf
+
+    # This tool reads files only. Scapy's normal initialization probes routes
+    # and interfaces for packet sending, which is unnecessary for this reader.
+    conf.route_autoload = False
+    conf.route6_autoload = False
+    if conf.ifaces is None:
+        from scapy.interfaces import NetworkInterfaceDict
+
+        interfaces = NetworkInterfaceDict()
+        interfaces.reload = lambda: None
+        conf.ifaces = interfaces
+
+    from scapy.layers.inet import IP, TCP, UDP
+    from scapy.utils import PcapReader
+
+    return IP, TCP, UDP, PcapReader
+
+
 def read_pcap(path: str | Path) -> list[FlowRecord]:
     """Read existing local packets; this function never sends traffic."""
 
     try:
-        from scapy.layers.inet import IP, TCP, UDP
-        from scapy.utils import PcapReader
+        IP, TCP, UDP, PcapReader = _load_scapy()
     except ImportError as exc:
         raise PcapReadError(
             "PCAP support needs Scapy. Install it with: python -m pip install -r requirements-pcap.txt"

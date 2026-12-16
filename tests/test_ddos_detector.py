@@ -25,7 +25,18 @@ def test_flags_source_volume_with_configurable_threshold_and_explanation():
     alerts = detect_suspicious_patterns([flow("192.0.2.1", packets=10)], limits)
     alert = next(item for item in alerts if item.kind == "high_source_volume")
     assert alert.evidence["packets"] == 10
-    assert "configured traffic limit" in alert.message
+    assert alert.evidence["window_seconds"] == 60
+    assert "within the 60-second window" in alert.message
+
+
+def test_source_volume_is_not_added_across_separate_windows():
+    rows = [
+        flow("192.0.2.1", minute=0, packets=6, bytes_count=1000),
+        flow("192.0.2.1", minute=1, packets=6, bytes_count=1000),
+    ]
+    limits = DetectionThresholds(max_source_packets=10, max_source_bytes=5000)
+    alerts = detect_suspicious_patterns(rows, limits)
+    assert not any(item.kind == "high_source_volume" for item in alerts)
 
 
 def test_flags_unusual_packet_spike_against_other_windows():
@@ -43,7 +54,18 @@ def test_flags_many_sources_to_one_destination():
     alerts = detect_suspicious_patterns(rows, limits)
     alert = next(item for item in alerts if item.kind == "many_sources_one_destination")
     assert alert.evidence["source_count"] == 4
+    assert alert.evidence["window_seconds"] == 60
     assert "does not establish" in alert.message
+
+
+def test_sources_to_one_destination_are_counted_per_window():
+    rows = [
+        *(flow(f"192.0.2.{number}", minute=0) for number in range(1, 4)),
+        *(flow(f"192.0.2.{number}", minute=1) for number in range(1, 4)),
+    ]
+    limits = DetectionThresholds(multi_source_count=5)
+    alerts = detect_suspicious_patterns(rows, limits)
+    assert not any(item.kind == "many_sources_one_destination" for item in alerts)
 
 
 def test_flags_syn_counts_when_present():

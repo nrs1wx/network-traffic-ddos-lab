@@ -44,9 +44,9 @@ Top destination ports:
 - UDP/53: 75 packets
 
 SUSPICIOUS PATTERNS (not confirmation of DDoS)
-- [high_source_volume] Source 198.51.100.20 crossed the configured traffic limit (1100 packets >= 1000). Review this suspicious pattern; it does not confirm an attack.
+- [high_source_volume] Source 198.51.100.20 crossed a configured traffic limit within the 60-second window starting 2026-12-16T11:01:00+00:00 (1100 packets >= 1000). Review this suspicious pattern; it does not confirm an attack.
 - [traffic_spike] Window starting 2026-12-16T11:01:00+00:00 contains 1365 packets versus 10.0 packets in the other windows (configured factor: 3x). This possible anomaly needs review.
-- [many_sources_one_destination] 6 distinct source IPs sent traffic to 203.0.113.10 (configured threshold: 5). This pattern alone does not establish a distributed attack.
+- [many_sources_one_destination] 5 distinct source IPs sent traffic to 203.0.113.10 within the 60-second window starting 2026-12-16T11:01:00+00:00 (configured threshold: 5). This pattern alone does not establish a distributed attack.
 - [high_tcp_syn_count] 1256 TCP SYN packets were observed for 203.0.113.10 (configured threshold: 100). Inspect the capture and surrounding traffic before drawing conclusions.
 
 JSON report written to: reports/sample-report.json
@@ -60,7 +60,7 @@ Required columns:
 timestamp,src_ip,dst_ip,src_port,dst_port,protocol,packets,bytes
 ```
 
-`timestamp` is ISO 8601. IPs must be IPv4, protocol must be `TCP` or `UDP`, and packet and byte counts must be non-negative integers (each flow must have at least one packet). An optional `syn_packets` column lets a flow file include packet-level SYN counts. Malformed rows are skipped and listed in the terminal and JSON report.
+`timestamp` is ISO 8601. IPs must be IPv4, protocol must be `TCP` or `UDP`, and packet and byte counts must be non-negative integers (each flow must have at least one packet). An optional `syn_packets` column lets a flow file include packet-level SYN counts for TCP rows; non-zero SYN counts on UDP rows are rejected. Malformed rows are skipped and listed in the terminal and JSON report.
 
 This is a simplified NetFlow-style CSV parser. It is not a NetFlow or IPFIX collector.
 
@@ -68,9 +68,9 @@ This is a simplified NetFlow-style CSV parser. It is not a NetFlow or IPFIX coll
 
 The CLI groups packets and bytes by source and destination IP, source and destination port, and protocol. It checks for:
 
-- High packet or byte totals from one source.
+- High packet or byte totals from one source within a time window.
 - A packet-count spike in a time window compared with the other windows in the input.
-- Several distinct sources sending records to one destination.
+- Several distinct sources sending records to one destination within the same time window.
 - A high TCP SYN count when the CSV provides `syn_packets` or when reading a PCAP.
 
 Thresholds can be adjusted per run. For example:
@@ -80,7 +80,7 @@ python main.py --csv samples/sample_flows.csv \
   --max-source-packets 500 --multi-source-count 4 --syn-packet-threshold 50
 ```
 
-The spike comparison needs at least two time windows. The defaults are simple examples, not universal network thresholds.
+Source-volume and multiple-source checks use the configured window (60 seconds by default). The spike comparison needs at least two time windows. These fixed windows and defaults are simple examples, not universal network thresholds.
 
 ## Optional offline PCAP support
 
@@ -100,11 +100,12 @@ The reader examines existing local captures only. It counts IPv4 TCP and UDP pac
 pytest -q
 ```
 
-The tests cover IPv4 validation, TCP/UDP parsing, malformed CSV rows, counts and grouping, configurable thresholds, spike and multi-source rules, SYN counts, and JSON output. The PCAP reader test runs when Scapy is installed; otherwise pytest reports it as skipped.
+The tests cover IPv4 validation, TCP/UDP parsing, rejecting UDP SYN counts, malformed CSV rows, counts and grouping, configurable thresholds, per-window source volume and multi-source rules, spikes, SYN counts, and JSON output. The PCAP reader test runs when Scapy is installed; otherwise pytest reports it as skipped.
 
 ## Limitations
 
 - The rules are intentionally small and can produce false positives or miss patterns.
-- Traffic is grouped over the whole input except for the simple time-window spike rule.
+- Volume and source-count rules use fixed, non-overlapping windows; traffic on opposite sides of a window boundary is evaluated separately.
+- This does not estimate a normal baseline across long-term real traffic; the spike rule only compares windows present in the same input.
 - No live capture, NetFlow/IPFIX ingestion, DNS analysis, TCP connection tracking, or response action is included.
 - Do not treat the report as proof of an attack or as a substitute for investigating authorized data.

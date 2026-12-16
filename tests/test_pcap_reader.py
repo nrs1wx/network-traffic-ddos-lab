@@ -2,10 +2,10 @@ import pytest
 
 scapy = pytest.importorskip("scapy")
 
-from scapy.layers.inet import IP, TCP, UDP
-from scapy.utils import wrpcap
+from src.pcap_reader import _load_scapy, read_pcap
 
-from src.pcap_reader import read_pcap
+IP, TCP, UDP, _ = _load_scapy()
+from scapy.utils import wrpcap
 
 
 def test_reads_existing_ipv4_tcp_syn_and_udp_packets(tmp_path):

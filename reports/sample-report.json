@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-16T16:02:32+00:00",
+  "generated_at_utc": "2026-12-16T16:34:02+00:00",
   "input_format": "CSV",
   "summary": {
     "total_flows": 6,
@@ -119,9 +119,11 @@
   "alerts": [
     {
       "kind": "high_source_volume",
-      "message": "Source 198.51.100.20 crossed the configured traffic limit (1100 packets >= 1000). Review this suspicious pattern; it does not confirm an attack.",
+      "message": "Source 198.51.100.20 crossed a configured traffic limit within the 60-second window starting 2026-12-16T11:01:00+00:00 (1100 packets >= 1000). Review this suspicious pattern; it does not confirm an attack.",
       "evidence": {
         "src_ip": "198.51.100.20",
+        "window_start_utc": "2026-12-16T11:01:00+00:00",
+        "window_seconds": 60,
         "packets": 1100,
         "bytes": 550000,
         "reasons": [
@@ -141,13 +143,14 @@
     },
     {
       "kind": "many_sources_one_destination",
-      "message": "6 distinct source IPs sent traffic to 203.0.113.10 (configured threshold: 5). This pattern alone does not establish a distributed attack.",
+      "message": "5 distinct source IPs sent traffic to 203.0.113.10 within the 60-second window starting 2026-12-16T11:01:00+00:00 (configured threshold: 5). This pattern alone does not establish a distributed attack.",
       "evidence": {
         "dst_ip": "203.0.113.10",
-        "source_count": 6,
+        "window_start_utc": "2026-12-16T11:01:00+00:00",
+        "window_seconds": 60,
+        "source_count": 5,
         "threshold": 5,
         "source_ips": [
-          "198.51.100.10",
           "198.51.100.20",
           "198.51.100.21",
           "198.51.100.22",

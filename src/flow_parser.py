@@ -110,6 +110,8 @@ def _record_from_row(row: dict[str, str | list[str] | None]) -> FlowRecord:
     protocol = value("protocol").upper()
     if protocol not in {"TCP", "UDP"}:
         raise ValueError(f"unsupported protocol {protocol!r}; use TCP or UDP")
+    if protocol == "UDP" and syn_packets:
+        raise ValueError("syn_packets must be zero for UDP records")
 
     return FlowRecord(
         timestamp=parse_timestamp(value("timestamp")),

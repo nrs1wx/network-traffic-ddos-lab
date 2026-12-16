@@ -24,6 +24,17 @@ def test_parses_tcp_and_udp_and_syn_count():
     assert rows[0].timestamp.tzinfo is not None
 
 
+def test_rejects_nonzero_syn_count_for_udp():
+    text = (
+        "timestamp,src_ip,dst_ip,src_port,dst_port,protocol,packets,bytes,syn_packets\n"
+        "2026-01-01T00:00:01Z,192.0.2.1,198.51.100.2,50000,53,UDP,2,1200,1\n"
+    )
+    rows, errors = parse_flow_stream(StringIO(text))
+    assert rows == []
+    assert len(errors) == 1
+    assert "syn_packets must be zero for UDP records" in errors[0]
+
+
 def test_skips_malformed_rows_with_line_numbers():
     text = (
         "timestamp,src_ip,dst_ip,src_port,dst_port,protocol,packets,bytes\n"
